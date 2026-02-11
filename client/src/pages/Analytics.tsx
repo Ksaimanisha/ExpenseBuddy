@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
-import { analyticsAPI } from '../services/api';
+import { analyticsAPI, expenseAPI } from '../services/api';
+import ExportButton from '../components/ExportButton';
 
 const COLORS = ['#6366f1', '#14b8a6', '#ef4444', '#f59e0b', '#8b5cf6', '#ec4899', '#22c55e', '#f97316', '#84cc16', '#64748b'];
 
@@ -9,22 +10,35 @@ export default function Analytics() {
     const [monthly, setMonthly] = useState<any[]>([]);
     const [insights, setInsights] = useState<any>(null);
     const [summary, setSummary] = useState<any>(null);
+    const [allExpenses, setAllExpenses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => { loadData(); }, []);
 
     const loadData = async () => {
         try {
-            const [dailyRes, monthlyRes, insightsRes, summaryRes] = await Promise.all([
+            const [dailyRes, monthlyRes, insightsRes, summaryRes, expensesRes] = await Promise.all([
                 analyticsAPI.getDaily(30),
                 analyticsAPI.getMonthly(6),
                 analyticsAPI.getInsights(),
                 analyticsAPI.getSummary(),
+                expenseAPI.getAll({ limit: 1000 }) // Fetch up to 1000 for export
             ]);
             setDaily(dailyRes.data.map((d: any) => ({ ...d, name: d._id.slice(5), total: Math.round(d.total) })));
             setMonthly(monthlyRes.data.map((m: any) => ({ ...m, name: m._id, total: Math.round(m.total) })));
             setInsights(insightsRes.data);
             setSummary(summaryRes.data);
+
+            // Format expenses for clean export
+            const formatted = expensesRes.data.expenses.map((e: any) => ({
+                date: new Date(e.date).toLocaleDateString(),
+                merchant: e.merchant || 'N/A',
+                category: e.category,
+                amount: e.amount,
+                payment_mode: e.payment_mode,
+                notes: e.notes || ''
+            }));
+            setAllExpenses(formatted);
         } catch (err) { console.error(err); }
         finally { setLoading(false); }
     };
@@ -37,7 +51,14 @@ export default function Analytics() {
 
     return (
         <div>
-            <h1 style={{ fontSize: '1.5rem', marginBottom: '1.5rem' }}>📈 Analytics & Reports</h1>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                <h1 style={{ fontSize: '1.5rem', margin: 0 }}>📈 Analytics & Reports</h1>
+                <ExportButton
+                    data={allExpenses}
+                    filename={`ExpenseBuddy_Report_${new Date().toISOString().split('T')[0]}`}
+                    title="ExpenseBuddy - Financial Report"
+                />
+            </div>
 
             {/* Top stats */}
             {insights && (

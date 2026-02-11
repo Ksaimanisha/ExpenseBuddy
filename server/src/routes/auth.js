@@ -1,7 +1,11 @@
 const express = require('express');
 const router = express.Router();
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Category = require('../models/Category');
+
+const JWT_SECRET = process.env.JWT_SECRET || 'your_fallback_secret_for_demo';
 
 // Default system categories
 const SYSTEM_CATEGORIES = [
@@ -17,17 +21,38 @@ const SYSTEM_CATEGORIES = [
     { name: 'Other', color: '#64748b', icon: '📦', type: 'Expense' },
 ];
 
-// Register / Login
+// Register
 router.post('/register', async (req, res) => {
     try {
-        const { name, email, firebase_uid } = req.body;
+        const { name, email, password } = req.body;
+
+        if (!password) {
+            return res.status(400).json({ error: 'Password is required' });
+        }
 
         let user = await User.findOne({ email });
         if (user) {
-            return res.json({ user, isNew: false });
+            // Check if this is a legacy account without a password
+            if (!user.password) {
+                // Allow "upgrading" legacy account with a password
+                const salt = await bcrypt.genSalt(10);
+                const hashedPassword = await bcrypt.hash(password, salt);
+
+                user.password = hashedPassword;
+                if (name) user.name = name; // Update name if provided
+                await user.save();
+
+                const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
+                return res.status(200).json({ user, token, message: 'Legacy account upgraded successfully' });
+            }
+            return res.status(400).json({ error: 'User already exists' });
         }
 
-        user = new User({ name, email, firebase_uid });
+        // Hash password
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        user = new User({ name, email, password: hashedPassword });
         await user.save();
 
         // Create system categories for new user
@@ -38,15 +63,65 @@ router.post('/register', async (req, res) => {
         }));
         await Category.insertMany(categories);
 
-        res.status(201).json({ user, isNew: true });
+        // Generate JWT
+        const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
+
+        res.status(201).json({ user, token });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 });
 
-// Get current user
+// Login
+router.post('/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (!password) {
+            return res.status(400).json({ error: 'Password is required' });
+        }
+
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(400).json({ error: 'Invalid credentials' });
+        }
+
+        // Handle legacy users who don't have a password set
+        if (!user.password) {
+            return res.status(400).json({
+                error: 'This account was created without a password. Please sign up again or contact support.',
+                isLegacy: true
+            });
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return res.status(400).json({ error: 'Invalid credentials' });
+        }
+
+        // Generate JWT
+        const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
+
+        res.json({ user, token });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Get current user (protected route example)
 router.get('/me', async (req, res) => {
     try {
+        // We will move this to middleware soon, but for now we extract from token if present or header manually
+        let token = req.headers['authorization'];
+        if (token && token.startsWith('Bearer ')) {
+            token = token.slice(7);
+            const decoded = jwt.verify(token, JWT_SECRET);
+            const user = await User.findById(decoded.userId);
+            if (!user) return res.status(404).json({ error: 'User not found' });
+            return res.json(user);
+        }
+
+        // Fallback for old manual ID header for now
         const userId = req.headers['x-user-id'];
         if (!userId) return res.status(401).json({ error: 'Not authenticated' });
 

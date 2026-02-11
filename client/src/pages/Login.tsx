@@ -8,6 +8,7 @@ export default function Login() {
     const [isSignup, setIsSignup] = useState(false);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const { setUser, addToast } = useStore();
@@ -17,23 +18,26 @@ export default function Login() {
         e.preventDefault();
         setError('');
 
-        if (!email) { setError('Email is required'); return; }
+        if (!email || !password) { setError('Email and password are required'); return; }
         if (isSignup && !name) { setError('Name is required'); return; }
 
         setLoading(true);
         try {
-            const res = await authAPI.register({
-                name: isSignup ? name : email.split('@')[0],
-                email,
-            });
+            let res;
+            if (isSignup) {
+                res = await authAPI.register({ name, email, password });
+            } else {
+                res = await authAPI.login({ email, password });
+            }
 
-            const user = res.data.user;
+            const { user, token } = res.data;
+            localStorage.setItem('token', token);
             localStorage.setItem('userId', user._id);
             setUser(user);
             addToast({ type: 'success', message: `Welcome${isSignup ? '' : ' back'}, ${user.name}!` });
             navigate('/dashboard');
         } catch (err: any) {
-            setError(err.response?.data?.error || 'Something went wrong');
+            setError(err.response?.data?.error || 'Authentication failed');
         } finally {
             setLoading(false);
         }
@@ -42,12 +46,21 @@ export default function Login() {
     const handleDemoLogin = async () => {
         setLoading(true);
         try {
-            const res = await authAPI.register({
-                name: 'Demo User',
+            // For demo, we just use a fixed email/password
+            const res = await authAPI.login({
                 email: 'demo@smartexpense.app',
+                password: 'demopassword123'
+            }).catch(() => {
+                // If demo user doesn't exist, register it
+                return authAPI.register({
+                    name: 'Demo User',
+                    email: 'demo@smartexpense.app',
+                    password: 'demopassword123'
+                });
             });
 
-            const user = res.data.user;
+            const { user, token } = res.data;
+            localStorage.setItem('token', token);
             localStorage.setItem('userId', user._id);
             setUser(user);
             addToast({ type: 'success', message: 'Welcome to SmartExpense Demo!' });
@@ -84,6 +97,7 @@ export default function Login() {
                                 placeholder="Your name"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
+                                required
                             />
                         </div>
                     )}
@@ -95,6 +109,18 @@ export default function Login() {
                             placeholder="you@example.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
+                            required
+                        />
+                    </div>
+
+                    <div className="input-group">
+                        <label className="required">Password</label>
+                        <input
+                            type="password"
+                            placeholder="••••••••"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            required
                         />
                     </div>
 
@@ -115,7 +141,7 @@ export default function Login() {
 
                 <p className="login-toggle">
                     {isSignup ? 'Already have an account?' : "Don't have an account?"}{' '}
-                    <button onClick={() => { setIsSignup(!isSignup); setError(''); }}>
+                    <button onClick={() => { setIsSignup(!isSignup); setError(''); setPassword(''); }}>
                         {isSignup ? 'Sign In' : 'Sign Up'}
                     </button>
                 </p>

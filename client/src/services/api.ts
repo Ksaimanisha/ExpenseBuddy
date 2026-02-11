@@ -7,8 +7,13 @@ const api = axios.create({
     headers: { 'Content-Type': 'application/json' },
 });
 
-// Add user ID to all requests
+// Add token to all requests
 api.interceptors.request.use((config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+        config.headers['Authorization'] = `Bearer ${token}`;
+    }
+    // Also keep userId for now as fallback if needed by some older logic
     const userId = localStorage.getItem('userId');
     if (userId) {
         config.headers['x-user-id'] = userId;
@@ -18,7 +23,9 @@ api.interceptors.request.use((config) => {
 
 // ===== Auth =====
 export const authAPI = {
-    register: (data: { name: string; email: string }) => api.post('/auth/register', data),
+    login: (data: { email: string; password: string }) => api.post('/auth/login', data),
+    register: (data: { name: string; email: string; password?: string }) =>
+        api.post('/auth/register', data),
     getMe: () => api.get('/auth/me'),
     updatePreferences: (data: { currency?: string; monthly_budget?: number }) =>
         api.put('/auth/preferences', data),

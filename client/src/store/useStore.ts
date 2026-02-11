@@ -115,6 +115,7 @@ export const useStore = create<AppState>((set, get) => ({
     isAuthenticated: false,
     setUser: (user) => set({ user, isAuthenticated: !!user }),
     logout: () => {
+        localStorage.removeItem('token');
         localStorage.removeItem('userId');
         set({ user: null, isAuthenticated: false, expenses: [], budgets: [], alerts: [], chatMessages: [] });
     },

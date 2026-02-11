@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { expenseAPI, categoryAPI, receiptAPI } from '../services/api';
+import { expenseAPI, categoryAPI, receiptAPI, alertAPI } from '../services/api';
 import { useStore } from '../store/useStore';
 
 export default function AddExpense() {
@@ -61,6 +61,25 @@ export default function AddExpense() {
             });
             addExpense(res.data);
             addToast({ type: 'success', message: 'Expense added successfully!' });
+
+            // Check for new budget alerts
+            try {
+                const alertRes = await alertAPI.getAll(true); // Get unread only
+                if (alertRes.data && alertRes.data.length > 0) {
+                    const latestAlert = alertRes.data[0];
+                    // Only show if it's very recent (within 5 seconds)
+                    const alertDate = new Date(latestAlert.created_at);
+                    if (Date.now() - alertDate.getTime() < 5000) {
+                        addToast({
+                            type: latestAlert.type === 'BUDGET_EXCEEDED' ? 'error' : 'warning',
+                            message: latestAlert.message
+                        });
+                    }
+                }
+            } catch (alertErr) {
+                console.warn('Failed to fetch budget alerts', alertErr);
+            }
+
             navigate('/dashboard');
         } catch (err: any) {
             addToast({ type: 'error', message: err.response?.data?.error || 'Failed to add expense' });
