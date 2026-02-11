@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+__pycache__/
+venv/
+.venv/
+
+# Environment Variables (Secrets)
+.env
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Production builds
+client/dist/
