@@ -13,13 +13,55 @@ const SUGGESTIONS = [
 
 export default function Chat() {
     const { chatMessages, addChatMessage } = useStore();
+    const [isListening, setIsListening] = useState(false);
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const chatEndRef = useRef<HTMLDivElement>(null);
+    const recognitionRef = useRef<any>(null);
 
     useEffect(() => {
         chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [chatMessages]);
+
+    useEffect(() => {
+        if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognitionRef.current = new SpeechRecognition();
+            recognitionRef.current.continuous = false;
+            recognitionRef.current.interimResults = false;
+            recognitionRef.current.lang = 'en-IN'; // Default to Indian English
+
+            recognitionRef.current.onresult = (event: any) => {
+                const transcript = event.results[0][0].transcript;
+                setInput(transcript);
+                sendMessage(transcript);
+            };
+
+            recognitionRef.current.onerror = (event: any) => {
+                console.error('Speech recognition error', event.error);
+                setIsListening(false);
+            };
+
+            recognitionRef.current.onend = () => {
+                setIsListening(false);
+            };
+        }
+    }, []);
+
+    const toggleListening = () => {
+        if (!recognitionRef.current) {
+            alert('Speech recognition is not supported in this browser.');
+            return;
+        }
+
+        if (isListening) {
+            recognitionRef.current.stop();
+        } else {
+            setInput('');
+            recognitionRef.current.start();
+            setIsListening(true);
+        }
+    };
 
     const sendMessage = async (text?: string) => {
         const question = text || input.trim();
@@ -36,6 +78,12 @@ export default function Chat() {
 
         try {
             const res = await chatAPI.send(question);
+            // Handle action metadata if present
+            if (res.data.action === 'EXPENSE_ADDED' || res.data.action === 'EXPENSE_DELETED') {
+                // In a real app, we might trigger a global state refresh here
+                // For now, the text response confirms the action
+            }
+
             addChatMessage({
                 id: (Date.now() + 1).toString(),
                 type: 'assistant',
@@ -71,7 +119,7 @@ export default function Chat() {
                     <div className="chat-welcome">
                         <div className="chat-welcome-icon animate-float">🤖</div>
                         <h2>Hi there! I'm your AI Expense Assistant</h2>
-                        <p>I can help you analyze spending, check budgets, and find insights. Try asking:</p>
+                        <p>I can help you add expenses, analyze spending, and check budgets. Try utilizing accurate voice commands:</p>
                         <div className="chat-suggestions">
                             {SUGGESTIONS.map((s, i) => (
                                 <button key={i} className="suggestion-chip" onClick={() => sendMessage(s)}>
@@ -119,12 +167,20 @@ export default function Chat() {
                     </div>
                 )}
                 <div className="chat-input-box">
+                    <button
+                        className={`btn btn-icon ${isListening ? 'listening-pulse' : ''}`}
+                        onClick={toggleListening}
+                        title="Voice Input"
+                        style={{ marginRight: '0.5rem', fontSize: '1.2rem' }}
+                    >
+                        {isListening ? '🛑' : '🎙️'}
+                    </button>
                     <input
                         type="text"
                         value={input}
                         onChange={e => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="Ask about your expenses..."
+                        placeholder={isListening ? "Listening..." : "Ask about your expenses..."}
                         disabled={loading}
                     />
                     <button className="btn btn-primary" onClick={() => sendMessage()} disabled={loading || !input.trim()}>

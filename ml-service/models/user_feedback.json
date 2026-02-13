@@ -1,0 +1,16 @@
+[
+  {
+    "merchant": "Global Corp",
+    "description": "Membership",
+    "category": "Shopping",
+    "amount": null,
+    "timestamp": "2026-02-13T12:18:33.707706"
+  },
+  {
+    "merchant": "d mart",
+    "description": "",
+    "category": "Groceries",
+    "amount": 2000.0,
+    "timestamp": "2026-02-13T13:02:52.994956"
+  }
+]

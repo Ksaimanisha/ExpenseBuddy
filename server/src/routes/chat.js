@@ -3,6 +3,7 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const Expense = require('../models/Expense');
 const Budget = require('../models/Budget');
+const Category = require('../models/Category');
 const ChatSession = require('../models/ChatSession');
 
 // Intent patterns
@@ -14,6 +15,8 @@ const INTENT_PATTERNS = {
     ANALYSIS: [/why.*high/i, /why.*more/i, /spending.*pattern/i, /insight/i, /trend/i, /analyze/i],
     RECURRING: [/recurring/i, /often/i, /frequent/i, /repeated/i, /regularly/i],
     NIGHT_SPEND: [/night/i, /late/i, /midnight/i, /evening/i, /after dark/i],
+    ADD_EXPENSE: [/add/i, /spent/i, /bought/i, /record/i, /purchase/i, /paid/i],
+    DELETE_EXPENSE: [/delete/i, /remove/i, /cancel/i, /wrong/i, /erase/i],
 };
 
 // Extract entities
@@ -254,8 +257,196 @@ async function processQuery(userId, question) {
         }
 
         default:
-            return "I can help you with:\n• **Spending summary** – \"How much did I spend on food?\"\n• **Budget check** – \"Can I afford ₹500?\"\n• **Comparison** – \"Compare this month to last month\"\n• **Suggestions** – \"Which category should I reduce?\"\n• **Analysis** – \"Analyze my spending\"";
+            return { text: "I can help you with:\n• **Spending summary** – \"How much did I spend on food?\"\n• **Budget check** – \"Can I afford ₹500?\"\n• **Comparison** – \"Compare this month to last month\"\n• **Add expense** – \"Add ₹500 for lunch at KFC\"\n• **Delete expense** – \"Delete the ₹500 food expense\"\n• **Analysis** – \"Analyze my spending\"\n\n💡 You can also use the 🎙️ voice button!" };
     }
+}
+
+// --- Gemini-powered entity extraction for actions ---
+async function extractExpenseDetailsWithGemini(question, userCategories) {
+    if (!process.env.GEMINI_API_KEY) return null;
+
+    try {
+        const { GoogleGenerativeAI } = require('@google/generative-ai');
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+
+        const categoryNames = userCategories.map(c => c.name).join(', ');
+
+        const prompt = `You are a financial data extraction assistant. Extract expense details from the user's message.
+
+Available categories: ${categoryNames || 'Food, Shopping, Transport, Entertainment, Bills, Education, Health, Groceries, Travel, Other'}
+
+Categorization Guidelines (Use these to pick the BEST category):
+- "Transport": petrol, fuel, gas, uber, taxi, cab, bus, train, flight, rickshaw, auto.
+- "Food": kfc, mcdonalds, burger, pizza, restaurant, cafe, coffee, lunch, dinner, breakfast, snacks.
+- "Groceries": dmart, supermarket, market, bigbasket, blinkit, milk, vegetables.
+- "Entertainment": movie, cinema, book, game, netflix, ticket, concert.
+- "Health": medicine, medplus, apollo, hospital, doctor, pharmacy.
+- "Bills": electricity, water, rent, wifi, mobile, recharge.
+
+User message: "${question}"
+
+Respond ONLY with valid JSON (no markdown, no backticks):
+{"amount": <number or null>, "category": "<best matching category from the list>", "merchant": "<merchant/store name or empty string>", "date": "<YYYY-MM-DD or 'today' or 'yesterday'>", "notes": "<any extra context>"}
+
+Rules:
+- amount must be a number. Resolve quantities (e.g., "two 100" -> 200).
+- category MUST be one of the ${categoryNames || 'available categories'}. Pick the closest match based on the context rules.
+- If no date is mentioned, use "today".
+- merchant is the store/brand name if mentioned, otherwise empty string.`;
+
+        const result = await model.generateContent(prompt);
+        const text = result.response.text().trim();
+        console.log('Gemini Raw Response:', text);
+        // Parse JSON - handle potential markdown wrapping
+        const jsonStr = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const details = JSON.parse(jsonStr);
+        console.log('Gemini Parsed Details:', details);
+        return details;
+    } catch (err) {
+        console.error('Gemini extraction error:', err.message);
+        return null;
+    }
+}
+
+// --- Handle ADD_EXPENSE action ---
+async function handleAddExpense(userId, question) {
+    // Fetch user's categories for smart matching
+    const userCategories = await Category.find({
+        $or: [{ user_id: userId }, { user_id: null, is_system: true }],
+    });
+
+    // Try Gemini extraction first
+    let details = await extractExpenseDetailsWithGemini(question, userCategories);
+
+    // Fallback to basic extraction if Gemini unavailable
+    if (!details) {
+        const entities = extractEntities(question);
+        if (!entities.amount) {
+            return { text: "I couldn't determine the amount. Please say something like **\"Add ₹500 for food at KFC\"**." };
+        }
+        details = {
+            amount: entities.amount,
+            category: entities.category || 'Other',
+            merchant: '',
+            date: 'today',
+            notes: '',
+        };
+    }
+
+    if (!details.amount || details.amount <= 0) {
+        return { text: "I couldn't determine the amount. Please say something like **\"Add ₹500 for food\"**." };
+    }
+
+    // Resolve date
+    let expenseDate = new Date();
+    if (details.date === 'yesterday') {
+        expenseDate.setDate(expenseDate.getDate() - 1);
+    } else if (details.date && details.date !== 'today') {
+        const parsed = new Date(details.date);
+        if (!isNaN(parsed.getTime())) expenseDate = parsed;
+    }
+
+    // Validate category exists with fuzzy matching
+    let finalCategory = 'Other';
+    const detailCat = (details.category || '').toLowerCase();
+    const questionLower = question.toLowerCase();
+
+    // 4. SMART OVERRIDE: If it's "Other" or blank but we see strong keywords, map it
+    let resolvedCat = detailCat;
+    if (detailCat === 'other' || detailCat === '' || detailCat === 'unknown') {
+        if (/kfc|food|lunch|dinner|breakfast|mcdonald|burger|pizza/i.test(questionLower)) resolvedCat = 'food';
+        else if (/petrol|fuel|gas|uber|taxi|transport|cab|auto|rickshaw/i.test(questionLower)) resolvedCat = 'transport';
+        else if (/movie|cinema|netflix|entertainment|ticket/i.test(questionLower)) resolvedCat = 'entertainment';
+        else if (/dmart|grocery|supermarket|market|bigbasket|blinkit/i.test(questionLower)) resolvedCat = 'groceries';
+        else if (/medicine|health|doctor|hospital/i.test(questionLower)) resolvedCat = 'health';
+    }
+
+    // 1. Try exact match (case insensitive)
+    const exactMatch = userCategories.find(c => c.name.toLowerCase() === resolvedCat);
+    if (exactMatch) {
+        finalCategory = exactMatch.name;
+    } else {
+        // 2. Try partial match (e.g., "Food" matches "Food & Dining")
+        const partialMatch = userCategories.find(c =>
+            c.name.toLowerCase().includes(resolvedCat) ||
+            resolvedCat.includes(c.name.toLowerCase())
+        );
+        if (partialMatch) {
+            finalCategory = partialMatch.name;
+        } else if (userCategories.length > 0) {
+            // 3. Last resort: pick the system "Other" or the first category
+            const otherCat = userCategories.find(c => c.name.toLowerCase() === 'other');
+            finalCategory = otherCat ? otherCat.name : userCategories[0].name;
+        }
+    }
+
+    // Create expense
+    const expense = new Expense({
+        user_id: userId,
+        amount: details.amount,
+        category: finalCategory,
+        merchant: details.merchant || '',
+        payment_mode: 'Cash',
+        date: expenseDate,
+        notes: details.notes || 'Added via AI Assistant',
+        source: 'manual',
+    });
+    await expense.save();
+
+    const dateStr = expenseDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    let response = `✅ **Expense Added!**\n\n`;
+    response += `• **Amount:** ₹${details.amount.toLocaleString('en-IN')}\n`;
+    response += `• **Category:** ${finalCategory}\n`;
+    if (details.merchant) response += `• **Merchant:** ${details.merchant}\n`;
+    response += `• **Date:** ${dateStr}\n`;
+    if (details.notes && details.notes !== 'Added via AI Assistant') response += `• **Notes:** ${details.notes}\n`;
+
+    return { text: response, action: 'EXPENSE_ADDED', expense };
+}
+
+// --- Handle DELETE_EXPENSE action ---
+async function handleDeleteExpense(userId, question) {
+    const entities = extractEntities(question);
+
+    // Build search filter
+    const filter = { user_id: userId };
+    if (entities.amount) filter.amount = entities.amount;
+    if (entities.category) filter.category = entities.category;
+    if (entities.startDate && entities.endDate) {
+        filter.date = { $gte: entities.startDate, $lte: entities.endDate };
+    }
+
+    // Try to find matching expenses
+    const candidates = await Expense.find(filter).sort({ date: -1 }).limit(5);
+
+    if (candidates.length === 0) {
+        // Broader search if nothing found
+        const broadFilter = { user_id: userId };
+        if (entities.amount) broadFilter.amount = entities.amount;
+        const broadCandidates = await Expense.find(broadFilter).sort({ date: -1 }).limit(1);
+
+        if (broadCandidates.length === 0) {
+            return { text: "I couldn't find any matching expense to delete. Try being more specific, like **\"Delete the ₹500 food expense from today\"**." };
+        }
+
+        const expense = broadCandidates[0];
+        await expense.deleteOne();
+        const dateStr = expense.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        return {
+            text: `🗑️ **Expense Deleted!**\n\n• **Amount:** ₹${expense.amount.toLocaleString('en-IN')}\n• **Category:** ${expense.category}\n• **Date:** ${dateStr}${expense.merchant ? `\n• **Merchant:** ${expense.merchant}` : ''}`,
+            action: 'EXPENSE_DELETED',
+        };
+    }
+
+    // Delete the most recent match
+    const expense = candidates[0];
+    await expense.deleteOne();
+    const dateStr = expense.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    return {
+        text: `🗑️ **Expense Deleted!**\n\n• **Amount:** ₹${expense.amount.toLocaleString('en-IN')}\n• **Category:** ${expense.category}\n• **Date:** ${dateStr}${expense.merchant ? `\n• **Merchant:** ${expense.merchant}` : ''}`,
+        action: 'EXPENSE_DELETED',
+    };
 }
 
 // Chat endpoint
@@ -264,34 +455,48 @@ router.post('/', auth, async (req, res) => {
         const { question } = req.body;
         if (!question) return res.status(400).json({ error: 'Question is required' });
 
-        const dataResponse = await processQuery(req.userId, question);
-        let finalResponse = dataResponse;
+        const intent = classifyIntent(question);
+        let finalResponse;
+        let action = null;
 
-        // Optional: Enhance with Gemini if API key is present
-        if (process.env.GEMINI_API_KEY) {
-            try {
-                const { GoogleGenerativeAI } = require('@google/generative-ai');
-                const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-                const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        // Handle action intents directly (no Gemini enhancement needed)
+        if (intent === 'ADD_EXPENSE') {
+            const result = await handleAddExpense(req.userId, question);
+            finalResponse = result.text;
+            action = result.action || null;
+        } else if (intent === 'DELETE_EXPENSE') {
+            const result = await handleDeleteExpense(req.userId, question);
+            finalResponse = result.text;
+            action = result.action || null;
+        } else {
+            // Existing query flow
+            const queryResult = await processQuery(req.userId, question);
+            const dataResponse = typeof queryResult === 'object' ? queryResult.text : queryResult;
+            finalResponse = dataResponse;
 
-                const prompt = `You are a helpful personal finance assistant for the "ExpenseBuddy" app. 
-                The user asked: "${question}"
-                I have retrieved the following data for you: "${dataResponse}"
-                
-                Please provide a friendly, concise, and helpful response based on this data. 
-                Use markdown (bolding, lists) for readability. Keep it under 3-4 sentences.
-                Don't mention "retrieved data", just talk directly to the user.`;
+            // Enhance with Gemini for non-action queries
+            if (process.env.GEMINI_API_KEY && intent !== 'ADD_EXPENSE' && intent !== 'DELETE_EXPENSE') {
+                try {
+                    const { GoogleGenerativeAI } = require('@google/generative-ai');
+                    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+                    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
 
-                const result = await model.generateContent(prompt);
-                const geminiText = result.response.text();
-                if (geminiText) finalResponse = geminiText;
-            } catch (geminiError) {
-                console.error('Gemini Error:', geminiError.message);
-                // Fallback to dataResponse is already handled
+                    const prompt = `You are a helpful personal finance assistant for the "ExpenseBuddy" app. 
+                    The user asked: "${question}"
+                    I have retrieved the following data for you: "${dataResponse}"
+                    
+                    Please provide a friendly, concise, and helpful response based on this data. 
+                    Use markdown (bolding, lists) for readability. Keep it under 3-4 sentences.
+                    Don't mention "retrieved data", just talk directly to the user.`;
+
+                    const result = await model.generateContent(prompt);
+                    const geminiText = result.response.text();
+                    if (geminiText) finalResponse = geminiText;
+                } catch (geminiError) {
+                    console.error('Gemini Error:', geminiError.message);
+                }
             }
         }
-
-        const intent = classifyIntent(question);
 
         // Save chat session
         await ChatSession.create({
@@ -301,7 +506,7 @@ router.post('/', auth, async (req, res) => {
             response: finalResponse,
         });
 
-        res.json({ response: finalResponse, intent });
+        res.json({ response: finalResponse, intent, action });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }

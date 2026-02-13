@@ -107,6 +107,10 @@ interface AppState {
     // Demo mode
     isDemoMode: boolean;
     setDemoMode: (val: boolean) => void;
+
+    // Theme
+    theme: 'light' | 'dark';
+    toggleTheme: () => void;
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -160,4 +164,12 @@ export const useStore = create<AppState>((set, get) => ({
     // Demo mode
     isDemoMode: false,
     setDemoMode: (val) => set({ isDemoMode: val }),
+
+    // Theme
+    theme: (localStorage.getItem('theme') as 'light' | 'dark') || 'dark',
+    toggleTheme: () => {
+        const newTheme = get().theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('theme', newTheme);
+        set({ theme: newTheme });
+    },
 }));

@@ -4,6 +4,7 @@ const auth = require('../middleware/auth');
 const Expense = require('../models/Expense');
 const Budget = require('../models/Budget');
 const Alert = require('../models/Alert');
+const { sendMLFeedback } = require('../utils/mlClient');
 
 // Helper: check and create budget alerts
 async function checkBudgetAlerts(userId, category, date) {
@@ -91,6 +92,11 @@ router.post('/', auth, async (req, res) => {
         // Check budget alerts
         await checkBudgetAlerts(req.userId, category, expenseDate);
 
+        // Send feedback to ML service (fire and forget)
+        if (merchant) {
+            sendMLFeedback(merchant, notes || '', category, amount);
+        }
+
         res.status(201).json(expense);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -146,6 +152,11 @@ router.put('/:id', auth, async (req, res) => {
 
         // Re-check budget alerts
         await checkBudgetAlerts(req.userId, expense.category, expense.date);
+
+        // Send feedback to ML service (fire and forget)
+        if (expense.merchant) {
+            sendMLFeedback(expense.merchant, expense.notes || '', expense.category, expense.amount);
+        }
 
         res.json(expense);
     } catch (error) {

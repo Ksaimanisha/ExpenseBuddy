@@ -97,6 +97,9 @@ async function callMLServicePredict(merchant, description) {
     }
 }
 
+const fs = require('fs');
+const path = require('path');
+
 // Upload receipt and process OCR
 router.post('/upload', auth, upload.single('receipt'), async (req, res) => {
     try {
@@ -106,7 +109,18 @@ router.post('/upload', auth, upload.single('receipt'), async (req, res) => {
 
         console.log('📤 Receipt upload received:', req.file.originalname, req.file.size, 'bytes');
 
-        // Try ML service first, fallback to mock
+        // 1. Save file to uploads folder
+        const filename = `${Date.now()}_${req.file.originalname.replace(/\s+/g, '_')}`;
+        const uploadPath = path.join(__dirname, '../../uploads', filename);
+
+        try {
+            fs.writeFileSync(uploadPath, req.file.buffer);
+            console.log('💾 File saved to disk:', uploadPath);
+        } catch (fsError) {
+            console.error('⚠️ Failed to save file to disk:', fsError.message);
+        }
+
+        // 2. Try ML service, fallback to mock
         let ocrResult = await callMLServiceOCR(req.file.buffer, req.file.originalname, req.file.mimetype);
         if (!ocrResult) {
             console.log('⚠️ ML service unavailable, using mock OCR');
@@ -115,7 +129,7 @@ router.post('/upload', auth, upload.single('receipt'), async (req, res) => {
 
         console.log('📝 OCR Result:', JSON.stringify(ocrResult.extracted_data));
 
-        // Get ML category prediction for the extracted merchant
+        // 3. Get ML category prediction for the extracted merchant
         let predicted_category = null;
         let ml_confidence = null;
         if (ocrResult.extracted_data.merchant) {
@@ -129,7 +143,7 @@ router.post('/upload', auth, upload.single('receipt'), async (req, res) => {
             }
         }
 
-        // Try to save receipt to DB (but don't fail if DB is down)
+        // 4. Try to save receipt to DB (but don't fail if DB is down)
         let savedReceipt = null;
         try {
             // Ensure date is valid before saving to DB
@@ -143,13 +157,13 @@ router.post('/upload', auth, upload.single('receipt'), async (req, res) => {
 
             const receipt = new Receipt({
                 user_id: req.userId,
-                image_url: `uploads/${Date.now()}_${req.file.originalname}`,
+                image_url: `uploads/${filename}`,
                 raw_text: ocrResult.raw_text,
                 extracted_data: extractedData,
                 status: ocrResult.status,
             });
             savedReceipt = await receipt.save();
-            console.log('✅ Receipt saved to DB:', savedReceipt._id);
+            console.log('✅ Receipt metadata saved to DB:', savedReceipt._id);
         } catch (dbError) {
             console.error('⚠️ Failed to save receipt to DB:', dbError.message);
             // Continue without saving - still return extracted data

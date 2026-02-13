@@ -10,11 +10,37 @@ router.get('/summary', auth, async (req, res) => {
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
-        const [totalResult, categoryResult, recentExpenses] = await Promise.all([
+        // Aggregate with lookup to filter by category type
+        const [spendingResult, incomeResult, categoryResult, recentExpenses] = await Promise.all([
+            // Total Spending (Expense items only)
             Expense.aggregate([
                 { $match: { user_id: req.userId, date: { $gte: startOfMonth, $lte: endOfMonth } } },
+                {
+                    $lookup: {
+                        from: 'categories',
+                        localField: 'category',
+                        foreignField: 'name',
+                        as: 'category_info'
+                    }
+                },
+                { $match: { 'category_info.type': 'Expense' } }, // Only include Expense types
                 { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
             ]),
+            // Total Income (Income items only)
+            Expense.aggregate([
+                { $match: { user_id: req.userId, date: { $gte: startOfMonth, $lte: endOfMonth } } },
+                {
+                    $lookup: {
+                        from: 'categories',
+                        localField: 'category',
+                        foreignField: 'name',
+                        as: 'category_info'
+                    }
+                },
+                { $match: { 'category_info.type': 'Income' } },
+                { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+            ]),
+            // Category Breakdown (Overall distribution)
             Expense.aggregate([
                 { $match: { user_id: req.userId, date: { $gte: startOfMonth, $lte: endOfMonth } } },
                 { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
@@ -24,8 +50,9 @@ router.get('/summary', auth, async (req, res) => {
         ]);
 
         res.json({
-            totalSpent: totalResult[0]?.total || 0,
-            totalCount: totalResult[0]?.count || 0,
+            totalSpent: spendingResult[0]?.total || 0,
+            totalIncome: incomeResult[0]?.total || 0,
+            totalCount: spendingResult[0]?.count || 0,
             categoryBreakdown: categoryResult.map((c) => ({
                 category: c._id,
                 total: c.total,
@@ -48,6 +75,15 @@ router.get('/daily', auth, async (req, res) => {
 
         const daily = await Expense.aggregate([
             { $match: { user_id: req.userId, date: { $gte: startDate } } },
+            {
+                $lookup: {
+                    from: 'categories',
+                    localField: 'category',
+                    foreignField: 'name',
+                    as: 'category_info'
+                }
+            },
+            { $match: { 'category_info.type': 'Expense' } }, // Filter for expenses only
             {
                 $group: {
                     _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
@@ -73,6 +109,15 @@ router.get('/monthly', auth, async (req, res) => {
 
         const monthly = await Expense.aggregate([
             { $match: { user_id: req.userId, date: { $gte: startDate } } },
+            {
+                $lookup: {
+                    from: 'categories',
+                    localField: 'category',
+                    foreignField: 'name',
+                    as: 'category_info'
+                }
+            },
+            { $match: { 'category_info.type': 'Expense' } }, // Filter for expenses only
             {
                 $group: {
                     _id: { $dateToString: { format: '%Y-%m', date: '$date' } },
@@ -101,14 +146,41 @@ router.get('/insights', auth, async (req, res) => {
         const [thisMonth, lastMonth, weekdayWeekend, lateNight, recurring] = await Promise.all([
             Expense.aggregate([
                 { $match: { user_id: req.userId, date: { $gte: startOfMonth, $lte: endOfMonth } } },
+                {
+                    $lookup: {
+                        from: 'categories',
+                        localField: 'category',
+                        foreignField: 'name',
+                        as: 'cat'
+                    }
+                },
+                { $match: { 'cat.type': 'Expense' } },
                 { $group: { _id: '$category', total: { $sum: '$amount' } } },
             ]),
             Expense.aggregate([
                 { $match: { user_id: req.userId, date: { $gte: startOfLastMonth, $lte: endOfLastMonth } } },
+                {
+                    $lookup: {
+                        from: 'categories',
+                        localField: 'category',
+                        foreignField: 'name',
+                        as: 'cat'
+                    }
+                },
+                { $match: { 'cat.type': 'Expense' } },
                 { $group: { _id: '$category', total: { $sum: '$amount' } } },
             ]),
             Expense.aggregate([
                 { $match: { user_id: req.userId, date: { $gte: startOfMonth, $lte: endOfMonth } } },
+                {
+                    $lookup: {
+                        from: 'categories',
+                        localField: 'category',
+                        foreignField: 'name',
+                        as: 'cat'
+                    }
+                },
+                { $match: { 'cat.type': 'Expense' } },
                 {
                     $group: {
                         _id: { $cond: [{ $in: [{ $dayOfWeek: '$date' }, [1, 7]] }, 'weekend', 'weekday'] },
@@ -130,10 +202,28 @@ router.get('/insights', auth, async (req, res) => {
                         },
                     },
                 },
+                {
+                    $lookup: {
+                        from: 'categories',
+                        localField: 'category',
+                        foreignField: 'name',
+                        as: 'cat'
+                    }
+                },
+                { $match: { 'cat.type': 'Expense' } },
                 { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
             ]),
             Expense.aggregate([
                 { $match: { user_id: req.userId, date: { $gte: startOfLastMonth } } }, // Last 60 days approx
+                {
+                    $lookup: {
+                        from: 'categories',
+                        localField: 'category',
+                        foreignField: 'name',
+                        as: 'cat'
+                    }
+                },
+                { $match: { 'cat.type': 'Expense' } },
                 { $group: { _id: '$merchant', count: { $sum: 1 }, total: { $sum: '$amount' } } },
                 { $match: { count: { $gt: 2 }, _id: { $ne: '' } } },
                 { $sort: { count: -1 } },

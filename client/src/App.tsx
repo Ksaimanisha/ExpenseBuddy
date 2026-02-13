@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useStore } from './store/useStore';
 import Layout from './components/Layout';
@@ -22,6 +23,15 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function App() {
   const isAuthenticated = useStore((s) => s.isAuthenticated);
+  const theme = useStore((s) => s.theme);
+
+  useEffect(() => {
+    if (theme === 'light') {
+      document.body.classList.add('light-mode');
+    } else {
+      document.body.classList.remove('light-mode');
+    }
+  }, [theme]);
 
   return (
     <BrowserRouter>

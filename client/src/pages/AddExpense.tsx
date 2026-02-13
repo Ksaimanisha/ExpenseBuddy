@@ -15,6 +15,7 @@ export default function AddExpense() {
         date: new Date().toISOString().split('T')[0],
         notes: '',
     });
+    const [prediction, setPrediction] = useState<{ category: string; confidence: number } | null>(null);
     const [errors, setErrors] = useState<any>({});
 
     useEffect(() => {
@@ -26,19 +27,25 @@ export default function AddExpense() {
     // Predict category when merchant changes
     useEffect(() => {
         const timer = setTimeout(async () => {
-            if (form.merchant && form.merchant.length > 2 && !form.category) {
+            if (form.merchant && form.merchant.length > 2) {
                 try {
                     const res = await receiptAPI.predictCategory({ merchant: form.merchant, description: form.notes });
-                    if (res.data && res.data.category && res.data.category !== 'Other') {
-                        setForm(prev => ({ ...prev, category: res.data.category }));
+                    if (res.data && res.data.category) {
+                        setPrediction({ category: res.data.category, confidence: res.data.confidence });
+                        // Auto-select if confidence is decent (Naive Bayes probabilities are distributed)
+                        if (res.data.confidence > 20 && !form.category) {
+                            setForm(prev => ({ ...prev, category: res.data.category }));
+                        }
                     }
                 } catch (err) {
                     console.error('Prediction failed', err);
                 }
+            } else {
+                setPrediction(null);
             }
         }, 800); // Debounce to avoid too many API calls
         return () => clearTimeout(timer);
-    }, [form.merchant]);
+    }, [form.merchant, form.notes]);
 
     const validate = () => {
         const errs: any = {};
@@ -108,10 +115,23 @@ export default function AddExpense() {
                     </div>
 
                     <div className="input-group">
-                        <label className="required">Category</label>
+                        <label className="required" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            Category
+                            {prediction && (
+                                <span className={`prediction-badge ${prediction.confidence > 70 ? 'high' : 'medium'}`} title="ML Predicted Category">
+                                    ✨ ML Predicted ({prediction.confidence}%)
+                                </span>
+                            )}
+                        </label>
                         <select
                             value={form.category}
-                            onChange={e => setForm({ ...form, category: e.target.value })}
+                            onChange={e => {
+                                setForm({ ...form, category: e.target.value });
+                                // Clear prediction visual if user manually changes
+                                if (prediction && e.target.value !== prediction.category) {
+                                    setPrediction(null);
+                                }
+                            }}
                             className={errors.category ? 'input-error' : ''}
                         >
                             <option value="">Select category</option>

@@ -8,16 +8,6 @@ const auth = async (req, res, next) => {
         const token = req.header('Authorization')?.replace('Bearer ', '');
 
         if (!token) {
-            // Fallback for demo ID header - we can remove this later once full JWT is confirmed
-            const userId = req.header('x-user-id');
-            if (userId) {
-                const user = await User.findById(userId);
-                if (user) {
-                    req.user = user;
-                    req.token = null;
-                    return next();
-                }
-            }
             throw new Error();
         }
 

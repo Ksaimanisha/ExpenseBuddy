@@ -42,6 +42,7 @@ category_model = None
 vectorizer = None
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "category_model.joblib")
 VECTORIZER_PATH = os.path.join(os.path.dirname(__file__), "models", "vectorizer.joblib")
+FEEDBACK_FILE = os.path.join(os.path.dirname(__file__), "models", "user_feedback.json")
 
 # Try to load Tesseract (graceful fallback if not installed)
 TESSERACT_AVAILABLE = False
@@ -66,6 +67,12 @@ class PredictionResponse(BaseModel):
     category: str
     confidence: float
     all_predictions: list
+
+class FeedbackRequest(BaseModel):
+    merchant: str
+    description: str
+    category: str
+    amount: Optional[float] = None
 
 
 class OCRResponse(BaseModel):
@@ -272,6 +279,55 @@ async def predict_category(request: PredictionRequest):
     except Exception as e:
         logger.error(f"Prediction failed: {e}")
         return _rule_based_prediction(text, request.amount)
+
+
+@app.post("/feedback")
+async def collect_feedback(request: FeedbackRequest):
+    """Save user-corrected category for future retraining"""
+    try:
+        feedback_data = []
+        if os.path.exists(FEEDBACK_FILE):
+            with open(FEEDBACK_FILE, "r") as f:
+                feedback_data = json.load(f)
+        
+        feedback_entry = {
+            "merchant": request.merchant,
+            "description": request.description,
+            "category": request.category,
+            "amount": request.amount,
+            "timestamp": datetime.utcnow().isoformat()
+        }
+        feedback_data.append(feedback_entry)
+        
+        os.makedirs(os.path.dirname(FEEDBACK_FILE), exist_ok=True)
+        with open(FEEDBACK_FILE, "w") as f:
+            json.dump(feedback_data, f, indent=2)
+            
+        logger.info(f"💾 Feedback saved for merchant: {request.merchant}")
+        return {"status": "success", "message": "Feedback saved"}
+    except Exception as e:
+        logger.error(f"❌ Failed to save feedback: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/retrain")
+async def trigger_retrain(background_tasks: BackgroundTasks):
+    """Trigger ML model retraining and reload models after completion"""
+    async def retrain_and_reload():
+        try:
+            from train_model import train_model
+            train_model()
+            # Reload global models
+            global category_model, vectorizer
+            if os.path.exists(MODEL_PATH) and os.path.exists(VECTORIZER_PATH):
+                category_model = joblib.load(MODEL_PATH)
+                vectorizer = joblib.load(VECTORIZER_PATH)
+                logger.info("✅ Models reloaded after retraining")
+        except Exception as e:
+            logger.error(f"❌ Retraining/Reloading failed: {e}")
+
+    background_tasks.add_task(retrain_and_reload)
+    return {"status": "success", "message": "Retraining started in background"}
 
 
 # ===== Batch prediction =====

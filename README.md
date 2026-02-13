@@ -29,19 +29,19 @@
 - **Mongoose** (ODM) with robust connection handling
 - **JWT (JsonWebToken)** for secure API access
 - **Bcryptjs** for password hashing
+- **Google Gemini Pro** for intelligent financial chat
 
 ### **ML Service (AI & OCR)**
 - **Python (FastAPI)**
 - **Tesseract OCR** for image-to-text processing
 - **Scikit-learn** for automated expense categorization
-- **Google Gemini Pro** for intelligent financial chat
 
 ## 📁 Project Structure
 
 ```text
 ├── client/          # React frontend application (Vite + TS)
-├── server/          # Node.js backend API (JWT + Mongoose)
-├── ml-service/      # Python AI & OCR microservice (FastAPI)
+├── server/          # Node.js backend API (JWT + Mongoose + Gemini)
+├── ml-service/      # Python AI & OCR microservice (FastAPI + ML)
 ├── source/          # Design & Requirement documentation
 └── .gitignore       # Git exclusion rules
 ```
@@ -76,12 +76,12 @@ Create `.env` files with the following keys:
 PORT=5000
 MONGO_URI=your_mongodb_atlas_uri
 JWT_SECRET=your_random_secret_key
+GEMINI_API_KEY=your_google_ai_key
 ML_SERVICE_URL=http://localhost:8000
 ```
 
 **ML Service (`ml-service/.env`):**
 ```env
-GEMINI_API_KEY=your_google_ai_key
 TESSERACT_CMD_PATH=path/to/tesseract.exe
 ```
 

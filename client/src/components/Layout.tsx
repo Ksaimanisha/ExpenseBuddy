@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
+import ThemeToggle from './ThemeToggle';
 import './Layout.css';
 
 const NAV_ITEMS = [
@@ -72,6 +73,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                         ☰
                     </button>
                     <div className="top-bar-right">
+                        <ThemeToggle />
                         {unreadAlertCount > 0 && (
                             <span className="alert-badge" onClick={() => navigate('/budgets')}>
                                 🔔 <span className="badge badge-danger">{unreadAlertCount}</span>

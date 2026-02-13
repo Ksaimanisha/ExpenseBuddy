@@ -10,7 +10,10 @@ mongoose.set('bufferCommands', false);
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/smartexpense';
 
 mongoose
-    .connect(MONGO_URI)
+    .connect(MONGO_URI, {
+        serverSelectionTimeoutMS: 30000,
+        socketTimeoutMS: 45000,
+    })
     .then(() => {
         console.log('✅ Connected to MongoDB Successfully');
     })
@@ -33,6 +36,8 @@ const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+const path = require('path');
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Middleware to check DB connection for API requests
 app.use((req, res, next) => {
