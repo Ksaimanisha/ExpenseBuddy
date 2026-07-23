@@ -12,5 +12,75 @@
     "category": "Groceries",
     "amount": 2000.0,
     "timestamp": "2026-02-13T13:02:52.994956"
+  },
+  {
+    "merchant": "HARISHANKER VEG RESTO",
+    "description": "",
+    "category": "Food",
+    "amount": 1864.4,
+    "timestamp": "2026-03-23T14:04:22.980585"
+  },
+  {
+    "merchant": "HARISHANKER VEG RESTO",
+    "description": "",
+    "category": "Food",
+    "amount": 1864.4,
+    "timestamp": "2026-03-23T14:12:09.089045"
+  },
+  {
+    "merchant": "zomato",
+    "description": "",
+    "category": "Food",
+    "amount": 500.0,
+    "timestamp": "2026-03-23T14:12:42.468994"
+  },
+  {
+    "merchant": "pvp",
+    "description": "",
+    "category": "Entertainment",
+    "amount": 3000.0,
+    "timestamp": "2026-03-23T14:13:20.528722"
+  },
+  {
+    "merchant": "HARISHANKER VEG RESTO",
+    "description": "",
+    "category": "Food",
+    "amount": 1864.4,
+    "timestamp": "2026-03-23T14:22:21.450457"
+  },
+  {
+    "merchant": "HARISHANKER VEG RESTO",
+    "description": "",
+    "category": "Food",
+    "amount": 1864.4,
+    "timestamp": "2026-04-26T10:00:08.126971"
+  },
+  {
+    "merchant": "CAMPUS FRESH MARKET",
+    "description": "",
+    "category": "Food",
+    "amount": 400.0,
+    "timestamp": "2026-07-22T17:28:45.062153"
+  },
+  {
+    "merchant": "Zomato ",
+    "description": "",
+    "category": "Food",
+    "amount": 700.0,
+    "timestamp": "2026-07-22T17:49:22.978942"
+  },
+  {
+    "merchant": "rent",
+    "description": "",
+    "category": "Bills",
+    "amount": 900.0,
+    "timestamp": "2026-07-22T18:04:41.588462"
+  },
+  {
+    "merchant": "Udemy",
+    "description": "",
+    "category": "Education",
+    "amount": 500.0,
+    "timestamp": "2026-07-22T18:46:05.607990"
   }
 ]

@@ -1,4 +1,11 @@
 require('dotenv').config();
+const dns = require('dns');
+try {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+    dns.setDefaultResultOrder('ipv4first');
+} catch (e) {
+    console.log('DNS setup warning:', e.message);
+}
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
@@ -6,20 +13,35 @@ const mongoose = require('mongoose');
 // 1. Initial Mongoose configuration
 mongoose.set('bufferCommands', false);
 
-// 2. Connect to MongoDB
+// 2. Connect to MongoDB (with fallback to MongoMemoryServer if Atlas/remote fails)
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/smartexpense';
 
-mongoose
-    .connect(MONGO_URI, {
-        serverSelectionTimeoutMS: 30000,
-        socketTimeoutMS: 45000,
-    })
-    .then(() => {
+async function connectDB() {
+    try {
+        console.log('Connecting to MongoDB Atlas / Remote URI...');
+        await mongoose.connect(MONGO_URI, {
+            serverSelectionTimeoutMS: 5000,
+            socketTimeoutMS: 10000,
+        });
         console.log('✅ Connected to MongoDB Successfully');
-    })
-    .catch((err) => {
-        console.error('❌ MongoDB connection error:', err.message);
-    });
+    } catch (err) {
+        console.error('⚠️ Primary MongoDB connection failed:', err.message);
+        console.log('🔄 Attempting fallback to in-memory MongoDB server...');
+        try {
+            const { MongoMemoryServer } = require('mongodb-memory-server');
+            const mongod = await MongoMemoryServer.create({
+                binary: { version: '4.4.29' }
+            });
+            const uri = mongod.getUri();
+            await mongoose.connect(uri);
+            console.log('✅ Connected to Fallback In-Memory MongoDB at', uri);
+        } catch (fallbackErr) {
+            console.error('❌ Fallback MongoDB connection failed:', fallbackErr.message);
+        }
+    }
+}
+
+connectDB();
 
 // 3. Load routes and middleware
 const authRoutes = require('./routes/auth');

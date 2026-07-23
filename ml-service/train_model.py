@@ -19,6 +19,21 @@ from sklearn.metrics import classification_report
 # Format: (text_description, category)
 TRAINING_DATA = [
     # Food (restaurants, cafes, street food, delivery)
+    ("swiggy", "Food"),
+    ("zomato", "Food"),
+    ("dominos", "Food"),
+    ("mcdonalds", "Food"),
+    ("mcdonald", "Food"),
+    ("kfc", "Food"),
+    ("starbucks", "Food"),
+    ("burger king", "Food"),
+    ("subway", "Food"),
+    ("pizza hut", "Food"),
+    ("blue tokai", "Food"),
+    ("barbeque nation", "Food"),
+    ("haldirams", "Food"),
+    ("chayos", "Food"),
+    ("third wave coffee", "Food"),
     ("zomato order food delivery", "Food"),
     ("swiggy restaurant biryani", "Food"),
     ("dominos pizza order", "Food"),
@@ -50,12 +65,22 @@ TRAINING_DATA = [
     ("taco bell mexican food", "Food"),
     ("wow momo dumplings", "Food"),
     ("naturals ice cream", "Food"),
-    ("blue tokai coffee", "Food"),
-    ("the thick shake factory", "Food"),
     ("paradise biryani hyderabad", "Food"),
     ("bawarchi restaurant", "Food"),
 
     # Travel (flights, hotels, bookings)
+    ("makemytrip", "Travel"),
+    ("goibibo", "Travel"),
+    ("airbnb", "Travel"),
+    ("oyo", "Travel"),
+    ("indigo", "Travel"),
+    ("air india", "Travel"),
+    ("irctc", "Travel"),
+    ("redbus", "Travel"),
+    ("cleartrip", "Travel"),
+    ("trivago", "Travel"),
+    ("expedia", "Travel"),
+    ("booking.com", "Travel"),
     ("makemytrip flight booking", "Travel"),
     ("goibibo hotel reservation", "Travel"),
     ("airbnb stay accommodation", "Travel"),
@@ -77,6 +102,18 @@ TRAINING_DATA = [
     ("sotc tours and travels", "Travel"),
 
     # Transport (local commute)
+    ("uber", "Transport"),
+    ("ola", "Transport"),
+    ("rapido", "Transport"),
+    ("namma yatri", "Transport"),
+    ("petrol", "Transport"),
+    ("diesel", "Transport"),
+    ("fuel", "Transport"),
+    ("metro", "Transport"),
+    ("fastag", "Transport"),
+    ("auto", "Transport"),
+    ("cab", "Transport"),
+    ("parking", "Transport"),
     ("uber cab ride rickshaw", "Transport"),
     ("ola auto rickshaw cab", "Transport"),
     ("rapido bike taxi scooter", "Transport"),
@@ -97,6 +134,25 @@ TRAINING_DATA = [
     ("meru cabs taxi service", "Transport"),
 
     # Shopping
+    ("amazon", "Shopping"),
+    ("flipkart", "Shopping"),
+    ("myntra", "Shopping"),
+    ("ajio", "Shopping"),
+    ("meesho", "Shopping"),
+    ("nykaa", "Shopping"),
+    ("zara", "Shopping"),
+    ("h&m", "Shopping"),
+    ("decathlon", "Shopping"),
+    ("ikea", "Shopping"),
+    ("puma", "Shopping"),
+    ("adidas", "Shopping"),
+    ("nike", "Shopping"),
+    ("tanishq", "Shopping"),
+    ("lifestyle", "Shopping"),
+    ("pantaloons", "Shopping"),
+    ("shoppers stop", "Shopping"),
+    ("max fashion", "Shopping"),
+    ("westside", "Shopping"),
     ("amazon order electronics gadgets", "Shopping"),
     ("flipkart mobile phone purchase", "Shopping"),
     ("myntra dress clothing apparel", "Shopping"),
@@ -115,16 +171,20 @@ TRAINING_DATA = [
     ("watch smartwatch band titan", "Shopping"),
     ("zara clothing fashion", "Shopping"),
     ("h&m apparel accessories", "Shopping"),
-    ("pantaloons lifestyle retail", "Shopping"),
-    ("shoppers stop department store", "Shopping"),
-    ("max fashion clothing", "Shopping"),
-    ("westside retail store", "Shopping"),
-    ("lifestyle international store", "Shopping"),
-    ("puma sports shoes", "Shopping"),
-    ("adidas footwear apparel", "Shopping"),
-    ("nike sneakers sports", "Shopping"),
 
     # Entertainment
+    ("netflix", "Entertainment"),
+    ("spotify", "Entertainment"),
+    ("hotstar", "Entertainment"),
+    ("prime video", "Entertainment"),
+    ("pvr", "Entertainment"),
+    ("inox", "Entertainment"),
+    ("bookmyshow", "Entertainment"),
+    ("youtube", "Entertainment"),
+    ("steam", "Entertainment"),
+    ("epic games", "Entertainment"),
+    ("sony liv", "Entertainment"),
+    ("zee5", "Entertainment"),
     ("netflix subscription monthly plan", "Entertainment"),
     ("spotify premium music streaming", "Entertainment"),
     ("hotstar disney plus vip", "Entertainment"),
@@ -147,6 +207,22 @@ TRAINING_DATA = [
     ("zee5 premium plan", "Entertainment"),
 
     # Bills (utilities, rent)
+    ("rent", "Bills"),
+    ("electricity", "Bills"),
+    ("water bill", "Bills"),
+    ("gas cylinder", "Bills"),
+    ("broadband", "Bills"),
+    ("wifi", "Bills"),
+    ("recharge", "Bills"),
+    ("jio", "Bills"),
+    ("airtel", "Bills"),
+    ("vi", "Bills"),
+    ("vodafone", "Bills"),
+    ("maintenance", "Bills"),
+    ("credit card", "Bills"),
+    ("emi", "Bills"),
+    ("insurance", "Bills"),
+    ("lic", "Bills"),
     ("electricity bill payment tneb updcl", "Bills"),
     ("water bill municipal corporation", "Bills"),
     ("gas cylinder booking indane hp", "Bills"),
@@ -167,6 +243,18 @@ TRAINING_DATA = [
     ("sun direct dth payment", "Bills"),
 
     # Education
+    ("udemy", "Education"),
+    ("coursera", "Education"),
+    ("unacademy", "Education"),
+    ("byjus", "Education"),
+    ("skillshare", "Education"),
+    ("tuition", "Education"),
+    ("college", "Education"),
+    ("school", "Education"),
+    ("books", "Education"),
+    ("stationery", "Education"),
+    ("physics wallah", "Education"),
+    ("testbook", "Education"),
     ("udemy course online learning", "Education"),
     ("coursera certification degree", "Education"),
     ("college fees semester year", "Education"),
@@ -181,11 +269,18 @@ TRAINING_DATA = [
     ("study material notes guide", "Education"),
     ("laptop student purchase dell hp", "Education"),
     ("workshop training certificate", "Education"),
-    ("byjus online classes", "Education"),
-    ("physics wallah notes", "Education"),
-    ("testbook series prep", "Education"),
 
     # Health
+    ("apollo", "Health"),
+    ("apollo pharmacy", "Health"),
+    ("1mg", "Health"),
+    ("netmeds", "Health"),
+    ("pharmeasy", "Health"),
+    ("doctor", "Health"),
+    ("hospital", "Health"),
+    ("pharmacy", "Health"),
+    ("gym", "Health"),
+    ("cult fit", "Health"),
     ("hospital bill checkup", "Health"),
     ("doctor consultation fee", "Health"),
     ("medicine pharmacy tablets", "Health"),
@@ -202,6 +297,19 @@ TRAINING_DATA = [
     ("vitamin supplements protein", "Health"),
 
     # Groceries
+    ("bigbasket", "Groceries"),
+    ("blinkit", "Groceries"),
+    ("zepto", "Groceries"),
+    ("dmart", "Groceries"),
+    ("reliance fresh", "Groceries"),
+    ("jiomart", "Groceries"),
+    ("groceries", "Groceries"),
+    ("supermarket", "Groceries"),
+    ("vegetables", "Groceries"),
+    ("fruits", "Groceries"),
+    ("milk", "Groceries"),
+    ("more retail", "Groceries"),
+    ("nature basket", "Groceries"),
     ("bigbasket grocery order", "Groceries"),
     ("blinkit vegetables delivery", "Groceries"),
     ("zepto instant grocery", "Groceries"),
@@ -266,23 +374,35 @@ def train_model():
     vectorizer = TfidfVectorizer(
         lowercase=True,
         ngram_range=(1, 2),  # Unigrams + bigrams
-        max_features=500,
+        min_df=1,
+        sublinear_tf=True,
         stop_words="english",
     )
     X = vectorizer.fit_transform(texts)
 
-    # Train Multinomial Naive Bayes
-    model = MultinomialNB(alpha=0.5)  # Laplace smoothing
+    from sklearn.model_selection import train_test_split
+
+    # 1. 80/20 Stratified Train-Test Split for Held-Out Evaluation
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, labels, test_size=0.20, random_state=42, stratify=labels
+    )
+
+    eval_model = MultinomialNB(alpha=0.1, fit_prior=False)
+    eval_model.fit(X_train, y_train)
+
+    # Cross-validation on training split
+    scores = cross_val_score(eval_model, X, labels, cv=5, scoring="accuracy")
+    print(f"\n📊 5-Fold Cross-Validation Accuracy: {scores.mean():.1%} (±{scores.std():.1%})")
+
+    # Evaluate on true held-out test set (unseen 20% data)
+    y_test_pred = eval_model.predict(X_test)
+    print(f"\n📋 Held-Out Test Set Classification Report (20% Unseen Data):")
+    test_report = classification_report(y_test, y_test_pred)
+    print(test_report)
+
+    # 2. Train final model on complete dataset for production deployment
+    model = MultinomialNB(alpha=0.1, fit_prior=False)
     model.fit(X, labels)
-
-    # Cross-validation
-    scores = cross_val_score(model, X, labels, cv=5, scoring="accuracy")
-    print(f"\n📊 Cross-validation accuracy: {scores.mean():.1%} (±{scores.std():.1%})")
-
-    # Full training report
-    y_pred = model.predict(X)
-    print(f"\n📋 Classification Report:")
-    print(classification_report(labels, y_pred))
 
     # Save model
     os.makedirs(os.path.join(os.path.dirname(__file__), "models"), exist_ok=True)
