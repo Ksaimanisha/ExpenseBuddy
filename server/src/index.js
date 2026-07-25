@@ -89,6 +89,45 @@ app.get('/api/health', (req, res) => {
     });
 });
 
+// Database Inspector API Endpoint
+app.get('/api/db-view', async (req, res) => {
+    try {
+        if (mongoose.connection.readyState !== 1) {
+            return res.status(503).json({ error: 'Database not connected yet.' });
+        }
+        const db = mongoose.connection.db;
+        const collections = await db.listCollections().toArray();
+        const dbData = {};
+
+        for (const col of collections) {
+            const name = col.name;
+            const documents = await db.collection(name).find({}).toArray();
+            // Sanitize sensitive fields if user model
+            if (name === 'users') {
+                documents.forEach(doc => { if (doc.password) doc.password = '[PROTECTED_HASH]'; });
+            }
+            dbData[name] = {
+                count: documents.length,
+                documents: documents
+            };
+        }
+
+        res.json({
+            status: 'success',
+            connection: {
+                host: mongoose.connection.host,
+                port: mongoose.connection.port,
+                name: mongoose.connection.name,
+                readyState: mongoose.connection.readyState
+            },
+            collectionsCount: collections.length,
+            collections: dbData
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 app.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
